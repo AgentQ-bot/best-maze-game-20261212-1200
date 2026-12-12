@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern of the Sunken Vault — a maze game</title>
+<style>
+  :root{
+    --ink:#f3e9d2; --dim:#b8a888; --gold:#f2c14e; --gold2:#ffdf8a;
+    --panel:#171a26; --panel2:#1f2333; --line:#3a3f57; --teal:#5fd4c4;
+    --red:#ff7a6b; --bg:#0b0d16;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(1100px 520px at 50% -10%, #232946 0%, transparent 60%),
+      radial-gradient(700px 420px at 88% 110%, #2b2135 0%, transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  #app{width:1280px; height:800px; margin:0 auto; padding:14px 18px 12px; display:flex; flex-direction:column;}
+  header{display:flex; align-items:baseline; gap:16px; padding:0 2px 10px;}
+  header h1{
+    font-family:Georgia, "Times New Roman", serif; font-size:30px; letter-spacing:.5px;
+    color:var(--gold2); text-shadow:0 2px 14px rgba(242,193,78,.35); font-weight:700;
+  }
+  header .sub{color:var(--dim); font-size:13.5px; letter-spacing:.4px;}
+  header .spacer{flex:1;}
+  header .badge{
+    border:1px solid var(--line); background:var(--panel); color:var(--dim);
+    border-radius:999px; padding:5px 12px; font-size:12.5px; letter-spacing:.6px;
+  }
+  header .badge b{color:var(--teal); font-weight:600;}
+  main{flex:1; display:flex; gap:14px; min-height:0;}
+  #stage{
+    position:relative; width:892px; border:1px solid var(--line); border-radius:14px;
+    overflow:hidden; background:#0e1019; box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.03);
+  }
+  #game{display:block; width:892px; height:100%; cursor:crosshair;}
+  aside{width:334px; display:flex; flex-direction:column; gap:10px; min-height:0;}
+  .card{
+    background:linear-gradient(180deg, var(--panel2), var(--panel));
+    border:1px solid var(--line); border-radius:14px; padding:10px 14px;
+    box-shadow:0 10px 28px rgba(0,0,0,.4);
+  }
+  .card h2{
+    font-size:11.5px; letter-spacing:2.2px; text-transform:uppercase; color:var(--dim);
+    font-weight:700; margin-bottom:9px; display:flex; justify-content:space-between; align-items:baseline;
+  }
+  .card h2 .hint{letter-spacing:.3px; text-transform:none; font-weight:400; font-size:11.5px; color:#8d8268;}
+  #hud{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px;}
+  .stat .k{font-size:10.5px; letter-spacing:1.6px; text-transform:uppercase; color:var(--dim);}
+  .stat .v{font-size:23px; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums;}
+  .stat .v small{font-size:12.5px; color:var(--dim); font-weight:500;}
+  #vTime{color:var(--gold2);} #vScore{color:var(--teal);}
+  #hearts{font-size:19px; letter-spacing:3px; color:var(--red); line-height:1.25;}
+  #hearts .off{color:#454a63;}
+  #keyline{font-size:14px; font-weight:600; padding-top:3px;}
+  #keyline .have{color:var(--gold2);} #keyline .need{color:var(--dim); font-weight:500;}
+  #minimap{display:block; width:304px; height:150px; border-radius:9px; background:#0a0c14; border:1px solid #2b2f45;}
+  #objective{font-size:14.5px; line-height:1.45;}
+  #objective b{color:var(--gold2);}
+  #objective .arrow{display:inline-block; color:var(--teal); font-weight:700; transition:transform .15s linear;}
+  .legend{display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; font-size:12.5px; color:var(--dim);}
+  .legend span{display:flex; align-items:center; gap:7px;}
+  .dot{width:11px; height:11px; border-radius:3px; flex:none; border:1px solid rgba(255,255,255,.25);}
+  .controls{font-size:12px; color:var(--dim); line-height:1.75;}
+  .controls b{color:var(--ink); font-weight:600;}
+  kbd{
+    background:#2a2e44; border:1px solid #454b6e; border-bottom-width:2px; border-radius:5px;
+    padding:0 5px; font-family:inherit; font-size:11.5px; color:var(--ink);
+  }
+  .btnrow{display:flex; gap:8px; flex-wrap:wrap;}
+  button{
+    font:inherit; font-size:13.5px; font-weight:600; color:var(--ink); cursor:pointer;
+    background:#2a2e44; border:1px solid #454b6e; border-radius:9px; padding:8px 13px;
+    transition:background .12s, transform .05s;
+  }
+  button:hover{background:#343a58;} button:active{transform:translateY(1px);}
+  button.primary{background:linear-gradient(180deg,#f6cd63,#e0a92e); color:#3a2a05; border-color:#f2c14e;}
+  button.primary:hover{background:linear-gradient(180deg,#ffd97a,#eab53c);}
+  button.sel{outline:2px solid var(--teal); outline-offset:1px; color:#fff;}
+  button:disabled{opacity:.45; cursor:default;}
+  /* overlays */
+  .overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(640px 420px at 50% 42%, rgba(10,12,22,.38), rgba(6,7,13,.82));
+    z-index:5;
+  }
+  .overlay.hidden{display:none;}
+  .sheet{
+    width:580px; max-width:94%; text-align:center; padding:20px 34px 18px;
+    background:linear-gradient(180deg, rgba(31,35,51,.97), rgba(20,23,36,.97));
+    border:1px solid #4a5070; border-radius:18px;
+    box-shadow:0 30px 80px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .sheet .kicker{font-size:11.5px; letter-spacing:3.5px; text-transform:uppercase; color:var(--teal); font-weight:700;}
+  .sheet h2{
+    font-family:Georgia, "Times New Roman", serif; font-size:35px; line-height:1.12;
+    color:var(--gold2); margin:10px 0 8px; text-shadow:0 2px 18px rgba(242,193,78,.3);
+  }
+  .sheet p{color:#d8cdb2; font-size:14.5px; line-height:1.55;}
+  .sheet p b{color:var(--gold2);}
+  .sheet .rules{
+    display:flex; gap:9px; justify-content:center; margin:12px 0 2px; flex-wrap:wrap;
+  }
+  .sheet .rule{
+    background:#141726; border:1px solid var(--line); border-radius:11px; padding:9px 12px;
+    font-size:12px; color:var(--dim); width:160px; line-height:1.45;
+  }
+  .sheet .rule b{display:block; color:var(--ink); font-size:13.5px; margin-bottom:2px;}
+  .sheet .diffrow{display:flex; gap:8px; justify-content:center; margin:11px 0 4px; align-items:center;}
+  .sheet .diffrow .lbl{font-size:12px; letter-spacing:1.6px; text-transform:uppercase; color:var(--dim); margin-right:2px;}
+  .sheet .levels{display:flex; gap:7px; justify-content:center; margin:8px 0 2px; flex-wrap:wrap;}
+  .sheet .levels button{padding:7px 11px; font-size:12.5px;}
+  .sheet .levels button .bt{display:block; font-size:10.5px; color:var(--dim); font-weight:500; margin-top:1px;}
+  .sheet .big{font-size:17px; padding:11px 30px; border-radius:11px; margin-top:11px;}
+  .sheet .foot{margin-top:9px; font-size:12.5px; color:#8d8268;}
+  .stars{font-size:34px; letter-spacing:8px; color:var(--gold); margin:6px 0 2px; text-shadow:0 2px 14px rgba(242,193,78,.45);}
+  .stars .off{color:#3c415c; text-shadow:none;}
+  .tally{margin:14px auto 4px; width:340px; text-align:left; font-size:15px;}
+  .tally div{display:flex; justify-content:space-between; padding:5px 2px; border-bottom:1px dashed #333850;}
+  .tally div:last-child{border-bottom:none; font-weight:700; color:var(--gold2); font-size:17px;}
+  .tally .k{color:var(--dim);}
+  #toast{
+    position:absolute; left:50%; top:22px; transform:translateX(-50%) translateY(-8px);
+    background:rgba(16,18,30,.92); border:1px solid #555c82; color:var(--ink);
+    padding:9px 18px; border-radius:999px; font-size:15px; font-weight:600; z-index:6;
+    opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; white-space:nowrap;
+    box-shadow:0 12px 34px rgba(0,0,0,.55);
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  #toast b{color:var(--gold2);}
+  #vignette{position:absolute; inset:0; pointer-events:none; z-index:3;
+    background:radial-gradient(120% 105% at 50% 50%, transparent 62%, rgba(3,4,9,.5) 100%);}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Lantern of the Sunken Vault</h1>
+    <div class="sub">five flooded vaults · one brass key in each · beat the clock</div>
+    <div class="spacer"></div>
+    <div class="badge">vault <b id="badgeLevel">1 / 5</b></div>
+    <div class="badge" id="badgeDiff">difficulty <b>Keeper</b></div>
+  </header>
+  <main>
+    <section id="stage">
+      <canvas id="game" width="892" height="676"></canvas>
+      <div id="vignette"></div>
+      <div id="toast"></div>
+
+      <div class="overlay" id="ovTitle">
+        <div class="sheet">
+          <div class="kicker">A maze game in five vaults</div>
+          <h2>Lantern of the<br>Sunken Vault</h2>
+          <p>The tide took the vaults, but the treasure stayed. Carry your lantern
+             through each maze, find the <b>brass key</b>, unlock the <b>exit gate</b>,
+             and climb out before your light — and the clock — run thin.</p>
+          <div class="rules">
+            <div class="rule"><b>Find the key</b>The exit gate is locked. The compass in the sidebar points the way.</div>
+            <div class="rule"><b>Map as you go</b>Your lantern reveals the maze; the map fills in behind you.</div>
+            <div class="rule"><b>Mind the wraiths</b>Patrolling shades cost a heart. Grab coins and relics for score.</div>
+          </div>
+          <div class="diffrow">
+            <span class="lbl">Difficulty</span>
+            <button data-diff="0">Wanderer</button>
+            <button data-diff="1" class="sel">Keeper</button>
+            <button data-diff="2">Delver</button>
+          </div>
+          <div class="levels" id="levelBtns"></div>
+          <button class="primary big" id="btnStart">Light the lantern — Enter</button>
+          <div class="foot"><kbd>WASD</kbd> / <kbd>arrow keys</kbd> move · <b>click</b> a corridor to pathfind there ·
+            <kbd>Shift</kbd> hurry · <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute</div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="ovDone">
+        <div class="sheet">
+          <div class="kicker" id="doneKicker">Vault cleared</div>
+          <h2 id="doneTitle">Mossgate</h2>
+          <div class="stars" id="doneStars">★★★</div>
+          <div class="tally" id="doneTally"></div>
+          <div class="btnrow" style="justify-content:center; margin-top:14px;">
+            <button id="btnReplay">Replay vault</button>
+            <button class="primary big" id="btnNext" style="margin-top:0;">Next vault — Enter</button>
+          </div>
+          <div class="foot" id="doneFoot"></div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="ovPause">
+        <div class="sheet" style="width:420px;">
+          <div class="kicker">Lantern lowered</div>
+          <h2>Paused</h2>
+          <p>The water waits. So do the wraiths.</p>
+          <button class="primary big" id="btnResume">Resume — P</button>
+          <div class="foot"><kbd>R</kbd> restart this vault · <kbd>Esc</kbd> back to title</div>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Expedition <span class="hint" id="vaultName">I · Mossgate</span></h2>
+        <div id="hud">
+          <div class="stat"><div class="k">Time</div><div class="v" id="vTime">0:00.0</div></div>
+          <div class="stat"><div class="k">Par · Best</div><div class="v" id="vPar" style="font-size:15px; padding-top:5px;">—</div></div>
+          <div class="stat"><div class="k">Score</div><div class="v" id="vScore">0</div></div>
+          <div class="stat"><div class="k">Hearts</div><div id="hearts">♥♥♥</div></div>
+          <div class="stat"><div class="k">Coins · Relics</div><div class="v" id="vLoot" style="font-size:17px; padding-top:5px;">0/0 · 0/0</div></div>
+          <div class="stat"><div class="k">Brass key</div><div id="keyline"><span class="need">not found yet</span></div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Survey map <span class="hint">fills in as you explore</span></h2>
+        <canvas id="minimap" width="608" height="300"></canvas>
+      </div>
+      <div class="card">
+        <h2>Objective</h2>
+        <div id="objective">Find the <b>brass key</b> <span class="arrow" id="compass">➤</span></div>
+        <div class="legend" style="margin-top:10px;">
+          <span><i class="dot" style="background:#f2c14e"></i>You + lantern</span>
+          <span><i class="dot" style="background:#5fd4c4"></i>Exit gate</span>
+          <span><i class="dot" style="background:#ffdf8a"></i>Brass key</span>
+          <span><i class="dot" style="background:#c792ff"></i>Wraith</span>
+          <span><i class="dot" style="background:#ffd76a; border-radius:50%"></i>Sun coin</span>
+          <span><i class="dot" style="background:#7ee2a8"></i>Relic</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Controls</h2>
+        <div class="controls">
+          <b>Move</b> <kbd>WASD</kbd> / <kbd>arrows</kbd> · <b>Click</b> corridor = walk there<br>
+          <b>Hurry</b> hold <kbd>Shift</kbd> · <b>Pause</b> <kbd>P</kbd> · <b>Restart</b> <kbd>R</kbd><br>
+          <b>New maze</b> <kbd>N</kbd> (same vault, fresh layout) · <b>Mute</b> <kbd>M</kbd>
+        </div>
+        <div class="btnrow" style="margin-top:8px; flex-wrap:nowrap;">
+          <button id="btnPause" style="padding:7px 10px;">Pause</button>
+          <button id="btnRestart" style="padding:7px 10px;">Restart</button>
+          <button id="btnNew" style="padding:7px 10px;">New maze</button>
+          <button id="btnTitle" style="padding:7px 10px;">Title</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<script>
+"use strict";
+/* ================================================================
+   Lantern of the Sunken Vault — an original maze game.
+   Procedural vaults (recursive-backtracker mazes with braided loops),
+   a brass key and locked exit gate in each, sun coins and relics,
+   patrolling wraiths, lantern fog-of-war with a survey map that
+   fills in as you explore, timed runs with par and best times.
+   No libraries, no network, no external assets: canvas + WebAudio.
+   ================================================================ */
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+const dist2 = (x1,y1,x2,y2)=>{const dx=x2-x1, dy=y2-y1; return dx*dx+dy*dy;};
+function fmtTime(s){
+  if(s==null || !isFinite(s)) return "—";
+  const m = Math.floor(s/60), sec = s - m*60;
+  return m + ":" + (sec<10?"0":"") + sec.toFixed(1);
+}
+/* deterministic RNG so a seed always builds the same vault */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashSeed(str){
+  let h = 2166136261;
+  for(let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+const DIFFS = [
+  {name:"Wanderer", lantern:6.1, wraithSpeed:0.0,  hearts:4, scoreMul:1,   blurb:"wide light, sleepy wraiths"},
+  {name:"Keeper",   lantern:5.3, wraithSpeed:1.55, hearts:3, scoreMul:1.5, blurb:"the intended descent"},
+  {name:"Delver",   lantern:4.4, wraithSpeed:2.15, hearts:3, scoreMul:2,   blurb:"thin light, quick shades"},
+];
+const LEVELS = [
+  {name:"Mossgate",        numeral:"I",   cols:13, rows:9,  wraiths:1, coins:10, relics:1, par:55,
+   theme:{floorA:"#3f6046", floorB:"#37543d", wall:"#2b3a2d", wallTop:"#6d8563", wallEdge:"#33422f", glow:"#b7e4a8", water:"#1d2f2a"}},
+  {name:"Ember Deep",      numeral:"II",  cols:15, rows:11, wraiths:2, coins:13, relics:2, par:75,
+   theme:{floorA:"#624434", floorB:"#553a2c", wall:"#39281e", wallTop:"#87604c", wallEdge:"#3f2b21", glow:"#ffb27a", water:"#2c1e18"}},
+  {name:"Drowned Archive", numeral:"III", cols:17, rows:11, wraiths:2, coins:16, relics:2, par:90,
+   theme:{floorA:"#3a5474", floorB:"#324a66", wall:"#22344a", wallTop:"#5f7fa8", wallEdge:"#2a3c55", glow:"#9fd0ff", water:"#16222f"}},
+  {name:"Crystal Hollow",  numeral:"IV",  cols:19, rows:13, wraiths:3, coins:19, relics:3, par:110,
+   theme:{floorA:"#504173", floorB:"#463863", wall:"#2e2447", wallTop:"#7766a8", wallEdge:"#372d55", glow:"#d3b8ff", water:"#201a30"}},
+  {name:"The Sunken Vault",numeral:"V",   cols:21, rows:15, wraiths:4, coins:24, relics:3, par:135,
+   theme:{floorA:"#635428", floorB:"#574a22", wall:"#3d3319", wallTop:"#97834c", wallEdge:"#473d21", glow:"#ffe08a", water:"#2a2412"}},
+];
+/* ---------------- maze generation ----------------
+   Cells form a cols x rows lattice; walls live between cells.
+   Recursive backtracker carves a perfect maze, then a few walls are
+   knocked through ("braiding") so chases have escape loops.
+   The playable grid is tiles: (2*cols+1) x (2*rows+1), cell centres
+   on odd coordinates, corridors between them, walls elsewhere.   */
+function generateMaze(cols, rows, rng){
+  const cells = [];
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++)
+    cells.push({x, y, seen:false, walls:[true,true,true,true]}); // N E S W
+  const at = (x,y)=> (x<0||y<0||x>=cols||y>=rows) ? null : cells[y*cols+x];
+  const DIRS = [[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+  const stack = [at(0,0)]; at(0,0).seen = true;
+  while(stack.length){
+    const cur = stack[stack.length-1];
+    const opts = DIRS.filter(([dx,dy])=>{ const n=at(cur.x+dx,cur.y+dy); return n && !n.seen; });
+    if(!opts.length){ stack.pop(); continue; }
+    const [dx,dy,side] = opts[Math.floor(rng()*opts.length)];
+    const nxt = at(cur.x+dx, cur.y+dy);
+    cur.walls[side] = false; nxt.walls[(side+2)%4] = false;
+    nxt.seen = true; stack.push(nxt);
+  }
+  /* braid: open ~9% of remaining interior walls for loops */
+  for(const c of cells){
+    for(const [dx,dy,side] of DIRS){
+      const n = at(c.x+dx, c.y+dy);
+      if(n && c.walls[side] && rng() < 0.09){
+        c.walls[side] = false; n.walls[(side+2)%4] = false;
+      }
+    }
+  }
+  /* tile grid: 1 = wall, 0 = floor */
+  const tw = cols*2+1, th = rows*2+1;
+  const tiles = new Uint8Array(tw*th).fill(1);
+  for(const c of cells){
+    tiles[(c.y*2+1)*tw + (c.x*2+1)] = 0;
+    if(!c.walls[1]) tiles[(c.y*2+1)*tw + (c.x*2+2)] = 0;
+    if(!c.walls[2]) tiles[(c.y*2+2)*tw + (c.x*2+1)] = 0;
+  }
+  return {cells, tiles, tw, th};
+}
+/* BFS over floor tiles; passable(tx,ty) decides doors etc.
+   Returns array of [tx,ty] from start to goal inclusive, or null. */
+function bfsPath(tw, th, passable, sx, sy, gx, gy){
+  const key = (x,y)=>y*tw+x;
+  const prev = new Map([[key(sx,sy), null]]);
+  const queue = [[sx,sy]];
+  for(let head=0; head<queue.length; head++){
+    const [x,y] = queue[head];
+    if(x===gx && y===gy){
+      const path = []; let k = key(x,y);
+      while(k !== null){ path.push([k%tw, Math.floor(k/tw)]); k = prev.get(k); }
+      return path.reverse();
+    }
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||ny<0||nx>=tw||ny>=th) continue;
+      const k = key(nx,ny);
+      if(prev.has(k) || !passable(nx,ny)) continue;
+      prev.set(k, key(x,y)); queue.push([nx,ny]);
+    }
+  }
+  return null;
+}
+function bfsDistances(tw, th, passable, sx, sy){
+  const dist = new Int32Array(tw*th).fill(-1);
+  const queue = [[sx,sy]]; dist[sy*tw+sx] = 0;
+  for(let head=0; head<queue.length; head++){
+    const [x,y] = queue[head];
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||ny<0||nx>=tw||ny>=th) continue;
+      if(dist[ny*tw+nx] !== -1 || !passable(nx,ny)) continue;
+      dist[ny*tw+nx] = dist[y*tw+x]+1; queue.push([nx,ny]);
+    }
+  }
+  return dist;
+}
+
+/* ---------------- audio (synthesised, no assets) ---------------- */
+const AudioBox = {
+  ctx:null, muted:false,
+  ensure(){
+    if(!this.ctx){
+      try{ this.ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ this.ctx = null; }
+    }
+    if(this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  },
+  tone(freq, dur, type, vol, slideTo, delay){
+    if(this.muted || !this.ctx) return;
+    const t0 = this.ctx.currentTime + (delay||0);
+    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = type || "sine"; osc.frequency.setValueAtTime(freq, t0);
+    if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+    gain.gain.setValueAtTime(vol||0.12, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  },
+  coin(){ this.tone(1180, .12, "triangle", .10, 1560); },
+  relic(){ [880,1174,1568].forEach((f,i)=>this.tone(f,.22,"triangle",.10,null,i*.07)); },
+  key(){ [660,880,1320].forEach((f,i)=>this.tone(f,.2,"sine",.12,null,i*.08)); },
+  door(){ this.tone(140, .5, "sawtooth", .05, 70); this.tone(392,.3,"triangle",.09,null,.15); },
+  locked(){ this.tone(196, .16, "square", .05, 147); },
+  hurt(){ this.tone(320, .3, "sawtooth", .09, 110); },
+  step(){ this.tone(90+Math.random()*40, .05, "sine", .018, 60); },
+  win(){ [523,659,784,1046].forEach((f,i)=>this.tone(f,.34,"triangle",.12,null,i*.11)); },
+  lose(){ [392,330,262].forEach((f,i)=>this.tone(f,.3,"triangle",.1,null,i*.14)); },
+};
+
+/* ---------------- game state ---------------- */
+const G = {
+  mode:"title",            // title | playing | paused | done
+  levelIdx:0, diffIdx:1, seedSalt:0,
+  maze:null, tiles:null, tw:0, th:0,
+  start:{x:1.5,y:1.5}, exit:{tx:1,ty:1}, door:{tx:0,ty:0,open:0,unlocked:false},
+  key:{x:0,y:0,taken:false}, coins:[], relics:[], wraiths:[],
+  player:{x:1.5,y:1.5,vx:0,vy:0,face:0,walk:0,invuln:0,r:0.30},
+  cam:{x:1.5,y:1.5}, explored:null, seenNow:null,
+  time:0, score:0, hearts:3, coinsGot:0, relicsGot:0,
+  path:[], hoverPath:[], particles:[], floaters:[],
+  toastTimer:0, lockedCooldown:0, stepAcc:0, finished:null,
+  best:{}, unlocked:1,
+};
+try{
+  G.best = JSON.parse(localStorage.getItem("sunken-vault-best")||"{}") || {};
+  G.unlocked = clamp(parseInt(localStorage.getItem("sunken-vault-unlocked")||"1",10)||1, 1, LEVELS.length);
+}catch(e){ /* storage unavailable: best times simply do not persist */ }
+function saveProgress(){
+  try{
+    localStorage.setItem("sunken-vault-best", JSON.stringify(G.best));
+    localStorage.setItem("sunken-vault-unlocked", String(G.unlocked));
+  }catch(e){}
+}
+const level = ()=>LEVELS[G.levelIdx];
+const diff  = ()=>DIFFS[G.diffIdx];
+const tileAt = (tx,ty)=> (tx<0||ty<0||tx>=G.tw||ty>=G.th) ? 1 : G.tiles[ty*G.tw+tx];
+function isSolid(tx,ty){
+  if(tileAt(tx,ty) === 1) return true;
+  if(tx===G.door.tx && ty===G.door.ty && G.door.open < 0.85) return true;
+  return false;
+}
+const passableForPath = (tx,ty)=> tileAt(tx,ty)===0 &&
+  !(tx===G.door.tx && ty===G.door.ty && !G.door.unlocked);
+
+/* ---------------- building a vault ----------------
+   Exit = the cell farthest (by corridor distance) from the start.
+   The locked gate sits on the corridor tile just before the exit
+   cell, so the brass key is always required. The key goes to a
+   dead-end-ish cell far from both start and exit, reachable with
+   the gate still shut (verified by BFS with the door blocked).   */
+function buildLevel(idx, seedSalt){
+  const L = LEVELS[idx];
+  const rng = mulberry32(hashSeed("sunken-vault:"+idx+":"+seedSalt));
+  const maze = generateMaze(L.cols, L.rows, rng);
+  G.maze = maze; G.tiles = maze.tiles; G.tw = maze.tw; G.th = maze.th;
+  const floorPass = (x,y)=>G.tiles[y*G.tw+x]===0;
+  const distFromStart = bfsDistances(G.tw, G.th, floorPass, 1, 1);
+
+  /* exit: farthest cell centre from start */
+  let exitTx=1, exitTy=1, bestD=-1;
+  for(let cy=0;cy<L.rows;cy++) for(let cx=0;cx<L.cols;cx++){
+    const tx=cx*2+1, ty=cy*2+1, d=distFromStart[ty*G.tw+tx];
+    if(d>bestD){ bestD=d; exitTx=tx; exitTy=ty; }
+  }
+  G.exit = {tx:exitTx, ty:exitTy};
+  /* gate on the penultimate tile of the solution path */
+  const solution = bfsPath(G.tw, G.th, floorPass, 1, 1, exitTx, exitTy);
+  const gateTile = solution[solution.length-2];
+  G.door = {tx:gateTile[0], ty:gateTile[1], open:0, unlocked:false};
+  const distFromExit = bfsDistances(G.tw, G.th, floorPass, exitTx, exitTy);
+  const distGateShut = bfsDistances(G.tw, G.th,
+    (x,y)=>floorPass(x,y) && !(x===G.door.tx&&y===G.door.ty), 1, 1);
+
+  /* candidate cells: reachable with gate shut, not start/exit */
+  const cells = [];
+  for(let cy=0;cy<L.rows;cy++) for(let cx=0;cx<L.cols;cx++){
+    const tx=cx*2+1, ty=cy*2+1;
+    if((tx===1&&ty===1) || (tx===exitTx&&ty===exitTy)) continue;
+    if(distGateShut[ty*G.tw+tx] < 0) continue;
+    const openSides = maze.cells[cy*L.cols+cx].walls.filter(w=>!w).length;
+    cells.push({tx, ty, dStart:distFromStart[ty*G.tw+tx],
+                dExit:distFromExit[ty*G.tw+tx], deadEnd:openSides===1, jitter:rng()});
+  }
+  /* key: maximise detour — far from start AND far from exit, dead ends preferred */
+  const keyCell = [...cells].sort((a,b)=>
+    (Math.min(b.dStart,b.dExit)+(b.deadEnd?14:0)+b.jitter*6) -
+    (Math.min(a.dStart,a.dExit)+(a.deadEnd?14:0)+a.jitter*6))[0];
+  G.key = {x:keyCell.tx+0.5, y:keyCell.ty+0.5, tx:keyCell.tx, ty:keyCell.ty, taken:false};
+
+  /* loot: shuffled remaining cells, relics favour dead ends */
+  const rest = cells.filter(c=>!(c.tx===keyCell.tx&&c.ty===keyCell.ty));
+  const shuffled = [...rest].sort((a,b)=>a.jitter-b.jitter);
+  const relicCells = [...rest].filter(c=>c.deadEnd).sort((a,b)=>b.dStart-a.dStart)
+    .slice(0, L.relics);
+  const relicSet = new Set(relicCells.map(c=>c.ty*G.tw+c.tx));
+  G.relics = relicCells.map(c=>({x:c.tx+0.5, y:c.ty+0.5, taken:false, phase:rng()*6.28}));
+  G.coins = shuffled.filter(c=>!relicSet.has(c.ty*G.tw+c.tx))
+    .slice(0, L.coins).map(c=>({x:c.tx+0.5, y:c.ty+0.5, taken:false, phase:rng()*6.28}));
+
+  /* wraiths patrol between two distant cells along real corridors */
+  G.wraiths = [];
+  const patrolPool = cells.filter(c=>c.dStart>10);
+  for(let i=0;i<L.wraiths && patrolPool.length>4;i++){
+    const a = patrolPool[Math.floor(rng()*patrolPool.length)];
+    const far = [...patrolPool].sort((p,q)=>
+      (Math.abs(q.tx-a.tx)+Math.abs(q.ty-a.ty))-(Math.abs(p.tx-a.tx)+Math.abs(p.ty-a.ty)));
+    const b = far[Math.floor(rng()*Math.min(6,far.length))];
+    const path = bfsPath(G.tw, G.th, floorPass, a.tx, a.ty, b.tx, b.ty);
+    if(!path || path.length<8) continue;
+    G.wraiths.push({path, seg:Math.floor(rng()*(path.length-1)), t:rng(), dir:1,
+                    x:a.tx+0.5, y:a.ty+0.5, phase:rng()*6.28});
+  }
+
+  G.start = {x:1.5, y:1.5};
+  G.player.x = G.start.x; G.player.y = G.start.y;
+  G.player.vx = G.player.vy = 0; G.player.face = Math.PI/2; G.player.invuln = 0;
+  if(G.mode==="title"){ G.cam.x = G.tw/2; G.cam.y = G.th/2; }
+  else { G.cam.x = G.player.x; G.cam.y = G.player.y; }
+  G.explored = new Uint8Array(G.tw*G.th);
+  G.seenNow = new Uint8Array(G.tw*G.th);
+  G.time = 0; G.score = 0; G.hearts = diff().hearts;
+  G.coinsGot = 0; G.relicsGot = 0;
+  G.path = []; G.hoverPath = []; G.particles = []; G.floaters = [];
+  G.finished = null; G.lockedCooldown = 0;
+  updateExplored();
+  refreshHud(); refreshLevelButtons();
+  $("badgeLevel").textContent = (idx+1)+" / "+LEVELS.length;
+  $("badgeDiff").innerHTML = "difficulty <b>"+diff().name+"</b>";
+  $("vaultName").textContent = L.numeral+" · "+L.name;
+}
+
+function updateExplored(){
+  const r = diff().lantern;
+  G.seenNow.fill(0);
+  const px=G.player.x, py=G.player.y;
+  const x0=Math.max(0,Math.floor(px-r-1)), x1=Math.min(G.tw-1,Math.ceil(px+r+1));
+  const y0=Math.max(0,Math.floor(py-r-1)), y1=Math.min(G.th-1,Math.ceil(py+r+1));
+  for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++){
+    if(dist2(px,py,tx+0.5,ty+0.5) <= r*r){
+      G.seenNow[ty*G.tw+tx] = 1;
+      G.explored[ty*G.tw+tx] = 1;
+    }
+  }
+}
+
+/* ---------------- feedback helpers ---------------- */
+function toast(html){
+  const el = $("toast");
+  el.innerHTML = html; el.classList.add("show");
+  G.toastTimer = 2.6;
+}
+function burst(x, y, color, n, speed){
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, s = (0.4+Math.random()*0.9)*(speed||1.6);
+    G.particles.push({x, y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-0.5,
+                      life:0.55+Math.random()*0.5, age:0, color, r:0.035+Math.random()*0.05});
+  }
+}
+function floater(x, y, text, color){
+  G.floaters.push({x, y, text, color:color||"#ffdf8a", age:0});
+}
+function addScore(base, x, y, label){
+  const pts = Math.round(base * diff().scoreMul);
+  G.score += pts;
+  if(x!=null) floater(x, y-0.35, (label?label+" ":"")+"+"+pts);
+  return pts;
+}
+
+/* ---------------- input ---------------- */
+const keys = {};
+let mouseTile = null;
+addEventListener("keydown", e=>{
+  const k = e.key.toLowerCase();
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
+  keys[k] = true;
+  AudioBox.ensure();
+  if(k==="m"){ AudioBox.muted = !AudioBox.muted; toast(AudioBox.muted?"Sound <b>off</b>":"Sound <b>on</b>"); }
+  if(G.mode==="title" && (k==="enter"||k===" ")){ startRun(); return; }
+  if(G.mode==="done" && k==="enter"){ nextLevel(); return; }
+  if(k==="p" || (k==="escape" && G.mode==="paused")){ togglePause(); return; }
+  if(k==="escape" && (G.mode==="playing")){ showTitle(); return; }
+  if(G.mode==="playing" || G.mode==="paused"){
+    if(k==="r"){ buildLevel(G.levelIdx, G.seedSalt); G.mode="playing"; hideOverlays();
+                toast("Vault <b>restarted</b> — same maze, fresh clock"); }
+    if(k==="n"){ G.seedSalt++; buildLevel(G.levelIdx, G.seedSalt); G.mode="playing"; hideOverlays();
+                toast("A <b>new maze</b> floods in…"); }
+  }
+});
+addEventListener("keyup", e=>{ keys[e.key.toLowerCase()] = false; });
+
+const canvas = $("game"), ctx = canvas.getContext("2d");
+const TILE = 46;                       // pixels per tile on the main view
+function screenToWorld(mx, my){
+  const rect = canvas.getBoundingClientRect();
+  const sx = (mx-rect.left) * (canvas.width/rect.width);
+  const sy = (my-rect.top)  * (canvas.height/rect.height);
+  return {x: G.cam.x + (sx-canvas.width/2)/TILE,
+          y: G.cam.y + (sy-canvas.height/2)/TILE};
+}
+canvas.addEventListener("mousemove", e=>{
+  const w = screenToWorld(e.clientX, e.clientY);
+  mouseTile = {tx:Math.floor(w.x), ty:Math.floor(w.y)};
+});
+canvas.addEventListener("mouseleave", ()=>{ mouseTile = null; G.hoverPath = []; });
+canvas.addEventListener("click", e=>{
+  AudioBox.ensure();
+  if(G.mode !== "playing") return;
+  const w = screenToWorld(e.clientX, e.clientY);
+  const tx = Math.floor(w.x), ty = Math.floor(w.y);
+  if(tileAt(tx,ty)===1) return;
+  if(tx===G.door.tx && ty===G.door.ty && !G.key.taken){
+    toast("The exit gate is <b>locked</b> — find the brass key first");
+    AudioBox.locked(); return;
+  }
+  const path = bfsPath(G.tw, G.th, passableForPath,
+    Math.floor(G.player.x), Math.floor(G.player.y), tx, ty);
+  if(path && path.length>1){
+    G.path = path.slice(1).map(([x,y])=>({x:x+0.5, y:y+0.5}));
+    burst(tx+0.5, ty+0.5, "#5fd4c4", 8, 1.1);
+  }
+});
+
+/* ---------------- simulation ---------------- */
+function collideAxis(nx, ny){
+  const r = G.player.r;
+  const x0=Math.floor(nx-r), x1=Math.floor(nx+r);
+  const y0=Math.floor(ny-r), y1=Math.floor(ny+r);
+  for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++){
+    if(!isSolid(tx,ty)) continue;
+    const cx = clamp(nx, tx, tx+1), cy = clamp(ny, ty, ty+1);
+    if(dist2(nx,ny,cx,cy) < r*r) return true;
+  }
+  return false;
+}
+function movePlayer(dt){
+  let dx=0, dy=0;
+  if(keys["a"]||keys["arrowleft"])  dx-=1;
+  if(keys["d"]||keys["arrowright"]) dx+=1;
+  if(keys["w"]||keys["arrowup"])    dy-=1;
+  if(keys["s"]||keys["arrowdown"])  dy+=1;
+  const hurry = keys["shift"] ? 1.45 : 1;
+  const speed = 4.35 * hurry;
+  if(dx||dy){
+    G.path = [];
+    const len = Math.hypot(dx,dy); dx/=len; dy/=len;
+  } else if(G.path.length){
+    const wp = G.path[0];
+    const vx = wp.x-G.player.x, vy = wp.y-G.player.y;
+    const d = Math.hypot(vx,vy);
+    if(d < 0.09){ G.path.shift(); }
+    else { dx = vx/d; dy = vy/d; }
+  }
+  const p = G.player;
+  const stepX = dx*speed*dt, stepY = dy*speed*dt;
+  if(stepX && !collideAxis(p.x+stepX, p.y)) p.x += stepX;
+  if(stepY && !collideAxis(p.x, p.y+stepY)) p.y += stepY;
+  const moving = Math.abs(stepX)+Math.abs(stepY) > 0.0001;
+  if(moving){
+    p.face = Math.atan2(dy,dx);
+    p.walk += dt*(hurry>1?13:9.5);
+    G.stepAcc += dt;
+    if(G.stepAcc > 0.34){ G.stepAcc = 0; AudioBox.step(); }
+  }
+  return moving;
+}
+function updateWraiths(dt){
+  const speed = diff().wraithSpeed;
+  for(const w of G.wraiths){
+    w.phase += dt*2.2;
+    if(speed > 0 && w.path.length > 1){
+      w.t += dt*speed;
+      while(w.t >= 1){
+        w.t -= 1; w.seg += w.dir;
+        if(w.seg >= w.path.length-1){ w.seg = w.path.length-2; w.dir = -1; }
+        if(w.seg < 0){ w.seg = 0; w.dir = 1; }
+      }
+      const a = w.path[w.seg], b = w.path[w.seg+1];
+      const tt = w.dir>0 ? w.t : 1-w.t;
+      w.x = lerp(a[0]+0.5, b[0]+0.5, tt);
+      w.y = lerp(a[1]+0.5, b[1]+0.5, tt);
+    }
+    if(G.mode==="playing" && G.player.invuln<=0 &&
+       dist2(w.x,w.y,G.player.x,G.player.y) < 0.42*0.42){
+      hurtPlayer(w);
+    }
+  }
+}
+function hurtPlayer(w){
+  G.hearts--;
+  G.player.invuln = 1.6;
+  burst(G.player.x, G.player.y, "#c792ff", 22, 2.4);
+  AudioBox.hurt(); refreshHud();
+  if(G.hearts <= 0){
+    toast("The wraiths snuff your lantern — <b>back to the entrance</b>");
+    AudioBox.lose();
+    G.hearts = diff().hearts;
+    G.player.x = G.start.x; G.player.y = G.start.y; G.path = [];
+    G.score = Math.max(0, G.score - 300);
+  } else {
+    toast("A wraith brushes past! <b>"+G.hearts+(G.hearts===1?" heart":" hearts")+" left</b>");
+    const a = Math.atan2(G.player.y-w.y, G.player.x-w.x);
+    const nx = G.player.x+Math.cos(a)*0.7, ny = G.player.y+Math.sin(a)*0.7;
+    if(!collideAxis(nx, G.player.y)) G.player.x = nx;
+    if(!collideAxis(G.player.x, ny)) G.player.y = ny;
+    G.path = [];
+  }
+}
+function updatePickups(){
+  const p = G.player;
+  if(!G.key.taken && dist2(p.x,p.y,G.key.x,G.key.y) < 0.55*0.55){
+    G.key.taken = true; G.door.unlocked = true;
+    addScore(250, G.key.x, G.key.y, "Brass key");
+    burst(G.key.x, G.key.y, "#ffdf8a", 30, 2.2);
+    AudioBox.key(); refreshHud();
+    toast("You have the <b>brass key</b> — the exit gate will open");
+  }
+  for(const c of G.coins){
+    if(!c.taken && dist2(p.x,p.y,c.x,c.y) < 0.5*0.5){
+      c.taken = true; G.coinsGot++;
+      addScore(100, c.x, c.y); burst(c.x, c.y, "#ffd76a", 12, 1.5);
+      AudioBox.coin(); refreshHud();
+    }
+  }
+  for(const r of G.relics){
+    if(!r.taken && dist2(p.x,p.y,r.x,r.y) < 0.55*0.55){
+      r.taken = true; G.relicsGot++;
+      addScore(500, r.x, r.y, "Relic"); burst(r.x, r.y, "#7ee2a8", 26, 2);
+      AudioBox.relic(); refreshHud();
+      toast("A <b>drowned relic</b> — the vault remembers its keepers");
+    }
+  }
+  /* locked-gate feedback when bumping the shut gate without the key */
+  G.lockedCooldown -= 1/60;
+  if(!G.key.taken && G.lockedCooldown<=0 &&
+     dist2(p.x,p.y,G.door.tx+0.5,G.door.ty+0.5) < 1.05*1.05){
+    G.lockedCooldown = 2.4;
+    toast("The exit gate is <b>locked</b> — the brass key is elsewhere");
+    AudioBox.locked();
+  }
+  /* reaching the exit cell with the gate open finishes the vault */
+  if(G.key.taken && Math.floor(p.x)===G.exit.tx && Math.floor(p.y)===G.exit.ty){
+    finishLevel();
+  }
+}
+function finishLevel(){
+  const L = level();
+  const timeBonus = Math.max(0, Math.round((L.par*1.6 - G.time) * 8 * diff().scoreMul));
+  const heartBonus = G.hearts * 150;
+  G.score += timeBonus + heartBonus;
+  const stars = G.time <= L.par ? 3 : (G.time <= L.par*1.5 ? 2 : 1);
+  const bestKey = G.levelIdx+":"+G.diffIdx;
+  const prevBest = G.best[bestKey];
+  const isBest = prevBest==null || G.time < prevBest;
+  if(isBest) G.best[bestKey] = G.time;
+  G.unlocked = Math.max(G.unlocked, Math.min(LEVELS.length, G.levelIdx+2));
+  saveProgress();
+  G.finished = {time:G.time, timeBonus, heartBonus, stars, isBest};
+  G.mode = "done";
+  refreshHud();
+  burst(G.player.x, G.player.y, "#5fd4c4", 46, 3);
+  burst(G.player.x, G.player.y, "#ffdf8a", 34, 2.2);
+  AudioBox.win();
+  showDone();
+}
+function update(dt){
+  if(G.toastTimer>0){ G.toastTimer-=dt; if(G.toastTimer<=0) $("toast").classList.remove("show"); }
+  for(const pt of G.particles){ pt.age+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vy+=2.2*dt; }
+  G.particles = G.particles.filter(pt=>pt.age<pt.life);
+  for(const f of G.floaters){ f.age+=dt; f.y-=dt*0.55; }
+  G.floaters = G.floaters.filter(f=>f.age<1.25);
+  if(G.door.unlocked && G.door.open<1){
+    G.door.open = Math.min(1, G.door.open + dt*1.4);
+    if(G.door.open>=1) AudioBox.door();
+  }
+  if(G.mode !== "playing"){
+    /* idle drift on title / done screens keeps the scene alive */
+    updateWraithsIdle(dt);
+    return;
+  }
+  G.time += dt;
+  if(G.player.invuln>0) G.player.invuln -= dt;
+  movePlayer(dt);
+  updateWraiths(dt);
+  updatePickups();
+  updateExplored();
+  /* camera eases after the player, clamped to the vault */
+  const vw = canvas.width/TILE, vh = canvas.height/TILE;
+  const tx = clamp(G.player.x, Math.min(vw/2, G.tw/2), Math.max(G.tw-vw/2, G.tw/2));
+  const ty = clamp(G.player.y, Math.min(vh/2, G.th/2), Math.max(G.th-vh/2, G.th/2));
+  G.cam.x = lerp(G.cam.x, tx, 1-Math.pow(0.0015, dt));
+  G.cam.y = lerp(G.cam.y, ty, 1-Math.pow(0.0015, dt));
+  /* hover path preview */
+  G.hoverPath = [];
+  if(mouseTile && tileAt(mouseTile.tx,mouseTile.ty)===0 && !G.path.length){
+    const path = bfsPath(G.tw, G.th, passableForPath,
+      Math.floor(G.player.x), Math.floor(G.player.y), mouseTile.tx, mouseTile.ty);
+    if(path && path.length>1 && path.length<90) G.hoverPath = path.slice(1);
+  }
+  refreshClock();
+}
+function updateWraithsIdle(dt){
+  const keep = G.mode; G.mode = "idle";
+  updateWraiths(dt);
+  G.mode = keep;
+}
+
+/* ---------------- rendering: the vault ---------------- */
+let animT = 0;
+function w2s(x, y){
+  return {x:(x-G.cam.x)*TILE + canvas.width/2,
+          y:(y-G.cam.y)*TILE + canvas.height/2};
+}
+function drawVault(){
+  const L = level(), th = L.theme;
+  ctx.fillStyle = "#07080f"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  const vw = canvas.width/TILE, vh = canvas.height/TILE;
+  const x0 = Math.max(0, Math.floor(G.cam.x-vw/2-1)), x1 = Math.min(G.tw-1, Math.ceil(G.cam.x+vw/2+1));
+  const y0 = Math.max(0, Math.floor(G.cam.y-vh/2-1)), y1 = Math.min(G.th-1, Math.ceil(G.cam.y+vh/2+1));
+  const lanternR = diff().lantern;
+
+  /* floors and walls, dimmed by fog: unseen = dark, remembered = dim */
+  for(let ty=y0;ty<=y1;ty++) for(let tx=x0;tx<=x1;tx++){
+    const seen = G.seenNow[ty*G.tw+tx], known = G.explored[ty*G.tw+tx];
+    if(!known && G.mode!=="title") continue;
+    const p = w2s(tx,ty);
+    const d = Math.hypot(tx+0.5-G.player.x, ty+0.5-G.player.y);
+    let light = clamp(1.22 - d/(lanternR*1.3), 0.22, 1);
+    if(G.mode==="title") light = 0.5;
+    else if(!seen) light = Math.min(light, 0.64);
+    ctx.globalAlpha = light;
+    if(tileAt(tx,ty)===1){
+      /* stone block: body, lit top face, dark foot */
+      ctx.fillStyle = th.wall; ctx.fillRect(p.x, p.y, TILE, TILE);
+      ctx.fillStyle = th.wallTop; ctx.fillRect(p.x+3, p.y+3, TILE-6, TILE*0.2);
+      ctx.fillStyle = th.wallEdge; ctx.fillRect(p.x, p.y+TILE-6, TILE, 6);
+      ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 1;
+      ctx.strokeRect(p.x+0.5, p.y+0.5, TILE-1, TILE-1);
+      /* brick seam, offset by a hash so walls do not look tiled */
+      const seam = ((tx*7+ty*13)%3)/3;
+      ctx.strokeStyle = "rgba(0,0,0,.22)";
+      ctx.beginPath();
+      ctx.moveTo(p.x+TILE*seam, p.y+TILE*0.28); ctx.lineTo(p.x+TILE*seam, p.y+TILE-6);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = ((tx+ty)%2===0) ? th.floorA : th.floorB;
+      ctx.fillRect(p.x, p.y, TILE, TILE);
+      /* shallow water sheen drifting over some floor tiles */
+      if(((tx*31+ty*17)%7)===0){
+        ctx.fillStyle = th.water; ctx.globalAlpha = light*0.55;
+        const wob = Math.sin(animT*1.4 + tx*0.8 + ty*0.6)*3;
+        ctx.fillRect(p.x+4, p.y+TILE*0.55+wob*0.3, TILE-8, TILE*0.3);
+        ctx.globalAlpha = light;
+      }
+      ctx.strokeStyle = "rgba(0,0,0,.18)";
+      ctx.strokeRect(p.x+0.5, p.y+0.5, TILE-1, TILE-1);
+      ctx.strokeStyle = "rgba(255,244,214,.07)";
+      ctx.strokeRect(p.x+3.5, p.y+3.5, TILE-7, TILE-7);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  drawExitAndGate(th);
+  drawLoot();
+  drawPaths();
+  for(const w of G.wraiths) drawWraith(w);
+  drawPlayer();
+  drawParticles();
+  drawLanternGlow(lanternR, th);
+  drawEdgeBeacon();
+}
+function drawExitAndGate(th){
+  /* exit: glowing stair portal, always beacon-marked */
+  const e = w2s(G.exit.tx, G.exit.ty);
+  const pulse = 0.75 + Math.sin(animT*3.2)*0.25;
+  ctx.save();
+  ctx.globalAlpha = G.explored[G.exit.ty*G.tw+G.exit.tx] || G.mode==="title" ? 1 : 0.9;
+  const grad = ctx.createRadialGradient(e.x+TILE/2, e.y+TILE/2, 4, e.x+TILE/2, e.y+TILE/2, TILE*0.85);
+  grad.addColorStop(0, "rgba(95,212,196,"+(0.85*pulse)+")");
+  grad.addColorStop(0.55, "rgba(95,212,196,.28)");
+  grad.addColorStop(1, "rgba(95,212,196,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(e.x-TILE*0.4, e.y-TILE*0.4, TILE*1.8, TILE*1.8);
+  /* steps */
+  ctx.fillStyle = "#123b36";
+  for(let i=0;i<3;i++)
+    ctx.fillRect(e.x+7+i*4, e.y+TILE-12-i*9, TILE-14-i*8, 6);
+  ctx.fillStyle = "#d9fff7";
+  ctx.font = "700 11px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("EXIT", e.x+TILE/2, e.y+15);
+  ctx.restore();
+
+  /* the locked gate: iron bars that slide away once unlocked */
+  const d = w2s(G.door.tx, G.door.ty);
+  const open = G.door.open;
+  if(open < 1){
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.65*clamp(1.2-Math.hypot(G.door.tx+0.5-G.player.x,G.door.ty+0.5-G.player.y)/7,0,1);
+    ctx.fillStyle = "#20242f"; ctx.fillRect(d.x, d.y, TILE, TILE);
+    const slide = open*TILE*0.92;
+    ctx.fillStyle = "#8b93a8";
+    for(let i=0;i<4;i++){
+      const bx = d.x + 6 + i*11 - slide;
+      if(bx > d.x-4) ctx.fillRect(Math.max(bx,d.x+2), d.y+3, 5, TILE-6);
+    }
+    ctx.fillStyle = "#5c6379";
+    ctx.fillRect(d.x+2-slide*0.4, d.y+8, TILE-4, 5);
+    ctx.fillRect(d.x+2-slide*0.4, d.y+TILE-13, TILE-4, 5);
+    if(!G.key.taken){
+      /* padlock */
+      ctx.fillStyle = "#f2c14e";
+      ctx.beginPath(); ctx.roundRect(d.x+TILE/2-8, d.y+TILE/2-3, 16, 14, 3); ctx.fill();
+      ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.arc(d.x+TILE/2, d.y+TILE/2-3, 6.5, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = "#3a2a05";
+      ctx.beginPath(); ctx.arc(d.x+TILE/2, d.y+TILE/2+3, 2.6, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function drawLoot(){
+  for(const c of G.coins){
+    if(c.taken || !G.seenNow[Math.floor(c.y)*G.tw+Math.floor(c.x)]) continue;
+    const p = w2s(c.x, c.y), bob = Math.sin(animT*3.4+c.phase)*2.4;
+    const squash = Math.abs(Math.cos(animT*2.6+c.phase))*0.75+0.25;
+    ctx.save(); ctx.translate(p.x, p.y+bob); ctx.scale(squash,1);
+    ctx.fillStyle = "#ffd76a"; ctx.strokeStyle = "#a8741a"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0,0,9,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#a8741a"; ctx.font = "700 11px Georgia, serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("S",0,0.5);
+    ctx.restore();
+  }
+  for(const r of G.relics){
+    if(r.taken || !G.seenNow[Math.floor(r.y)*G.tw+Math.floor(r.x)]) continue;
+    const p = w2s(r.x, r.y), bob = Math.sin(animT*2.4+r.phase)*3;
+    ctx.save(); ctx.translate(p.x, p.y+bob);
+    ctx.shadowColor = "rgba(126,226,168,.9)"; ctx.shadowBlur = 16;
+    ctx.fillStyle = "#7ee2a8"; ctx.strokeStyle = "#1e5c3a"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0,-13); ctx.lineTo(9,0); ctx.lineTo(0,13); ctx.lineTo(-9,0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(4.5,0); ctx.lineTo(0,2); ctx.lineTo(-4.5,0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  if(!G.key.taken && (G.seenNow[G.key.ty*G.tw+G.key.tx] || G.mode==="title")){
+    const p = w2s(G.key.x, G.key.y), bob = Math.sin(animT*2.8)*3;
+    ctx.save(); ctx.translate(p.x, p.y+bob); ctx.rotate(-0.5+Math.sin(animT*1.8)*0.12);
+    ctx.shadowColor = "rgba(242,193,78,.95)"; ctx.shadowBlur = 18;
+    ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 4.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(-8,0,6.5,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-2,0); ctx.lineTo(15,0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(9,7); ctx.moveTo(15,0); ctx.lineTo(15,9); ctx.stroke();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "#ffdf8a"; ctx.font = "700 10.5px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("BRASS KEY", p.x, p.y-22+bob);
+    ctx.restore();
+  }
+}
+function drawPaths(){
+  ctx.save();
+  ctx.fillStyle = "rgba(95,212,196,.5)";
+  for(const [tx,ty] of G.hoverPath){
+    const p = w2s(tx+0.5, ty+0.5);
+    ctx.beginPath(); ctx.arc(p.x,p.y,3.4,0,7); ctx.fill();
+  }
+  ctx.fillStyle = "rgba(242,193,78,.85)";
+  for(const wp of G.path){
+    const p = w2s(wp.x, wp.y);
+    ctx.beginPath(); ctx.arc(p.x,p.y,4,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawWraith(w){
+  if(!G.seenNow[Math.floor(w.y)*G.tw+Math.floor(w.x)] && G.mode!=="title") return;
+  const p = w2s(w.x, w.y + Math.sin(w.phase)*0.05);
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.shadowColor = "rgba(160,110,255,.85)"; ctx.shadowBlur = 20;
+  const grad = ctx.createRadialGradient(0,-6,3, 0,2,24);
+  grad.addColorStop(0,"rgba(216,190,255,.95)");
+  grad.addColorStop(0.6,"rgba(150,105,230,.75)");
+  grad.addColorStop(1,"rgba(110,70,200,0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0,-4,15,Math.PI,0);
+  for(let i=0;i<=4;i++){
+    const x = 15 - i*7.5;
+    ctx.quadraticCurveTo(x-3.75, 14+Math.sin(w.phase*2+i*1.7)*4, x-7.5, 9);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#1c1033";
+  ctx.beginPath(); ctx.arc(-5.5,-6,2.8,0,7); ctx.arc(5.5,-6,2.8,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0,1.5,3,4.4,0,0,7); ctx.fill();
+  ctx.restore();
+}
+function drawPlayer(){
+  const p = G.player, s = w2s(p.x, p.y);
+  const bob = Math.abs(Math.sin(p.walk))*2.2;
+  ctx.save(); ctx.translate(s.x, s.y);
+  /* soft shadow */
+  ctx.fillStyle = "rgba(0,0,0,.4)";
+  ctx.beginPath(); ctx.ellipse(0,14,13,5,0,0,7); ctx.fill();
+  if(p.invuln>0 && Math.floor(animT*14)%2===0) ctx.globalAlpha = 0.45;
+  /* cloak */
+  const sway = Math.sin(p.walk)*2;
+  ctx.fillStyle = "#b8452e";
+  ctx.beginPath();
+  ctx.moveTo(0,-13-bob);
+  ctx.quadraticCurveTo(13,-8-bob, 11+sway,13);
+  ctx.quadraticCurveTo(0,17, -11+sway,13);
+  ctx.quadraticCurveTo(-13,-8-bob, 0,-13-bob);
+  ctx.fill();
+  ctx.fillStyle = "#93371f";
+  ctx.beginPath();
+  ctx.moveTo(0,-13-bob);
+  ctx.quadraticCurveTo(13,-8-bob, 11+sway,13);
+  ctx.quadraticCurveTo(4,15.5, 1,13);
+  ctx.quadraticCurveTo(5,-6-bob, 0,-13-bob);
+  ctx.fill();
+  /* hood + face toward facing */
+  const fx = Math.cos(p.face), fy = Math.sin(p.face);
+  ctx.fillStyle = "#7e2f1a";
+  ctx.beginPath(); ctx.arc(0,-13-bob,9.5,0,7); ctx.fill();
+  ctx.fillStyle = "#f0c8a0";
+  ctx.beginPath(); ctx.arc(fx*3.4,-12.5-bob+fy*2.4,6,0,7); ctx.fill();
+  ctx.fillStyle = "#2a1a10";
+  ctx.beginPath();
+  ctx.arc(fx*5.4-2.2,-13-bob+fy*3.4,1.15,0,7);
+  ctx.arc(fx*5.4+2.2,-13-bob+fy*3.4,1.15,0,7);
+  ctx.fill();
+  /* lantern arm, swung toward facing */
+  const lx = fx*15, ly = -2-bob+fy*7+Math.sin(p.walk*0.9)*1.6;
+  ctx.strokeStyle = "#5c3a1e"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(fx*6,-4-bob); ctx.lineTo(lx,ly-6); ctx.stroke();
+  ctx.shadowColor = "rgba(255,205,90,.95)"; ctx.shadowBlur = 24;
+  ctx.fillStyle = "#3a2c14"; ctx.fillRect(lx-5.5, ly-7, 11, 3.4);
+  ctx.fillStyle = "#ffd76a"; ctx.fillRect(lx-4.5, ly-3.6, 9, 10);
+  ctx.fillStyle = "#fff3c4"; ctx.fillRect(lx-2.2, ly-1.5, 4.4, 6);
+  ctx.fillStyle = "#3a2c14"; ctx.fillRect(lx-5.5, ly+6.4, 11, 3);
+  ctx.restore();
+}
+function drawParticles(){
+  ctx.save();
+  for(const pt of G.particles){
+    const p = w2s(pt.x, pt.y);
+    ctx.globalAlpha = clamp(1-pt.age/pt.life, 0, 1);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,pt.r*TILE,0,7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = "700 15px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+  for(const f of G.floaters){
+    const p = w2s(f.x, f.y);
+    ctx.globalAlpha = clamp(1.25-f.age, 0, 1);
+    ctx.fillStyle = f.color;
+    ctx.strokeStyle = "rgba(0,0,0,.65)"; ctx.lineWidth = 3;
+    ctx.strokeText(f.text, p.x, p.y); ctx.fillText(f.text, p.x, p.y);
+  }
+  ctx.restore();
+}
+function drawLanternGlow(r, th){
+  if(G.mode==="title") return;
+  const s = w2s(G.player.x, G.player.y);
+  const flicker = 1 + Math.sin(animT*9.3)*0.012 + Math.sin(animT*23.7)*0.008;
+  const R = r*TILE*flicker;
+  const grad = ctx.createRadialGradient(s.x,s.y,R*0.25, s.x,s.y,R*1.28);
+  grad.addColorStop(0,"rgba(255,214,120,.13)");
+  grad.addColorStop(0.55,"rgba(255,190,90,.05)");
+  grad.addColorStop(0.8,"rgba(4,5,12,.26)");
+  grad.addColorStop(1,"rgba(3,4,10,.42)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+/* when the objective is off-screen, pin a beacon arrow to the edge */
+function drawEdgeBeacon(){
+  if(G.mode!=="playing") return;
+  const target = !G.key.taken ? {x:G.key.x,y:G.key.y,label:"KEY",color:"#ffdf8a"}
+                               : {x:G.exit.tx+0.5,y:G.exit.ty+0.5,label:"EXIT",color:"#5fd4c4"};
+  const s = w2s(target.x, target.y);
+  const m = 44;
+  if(s.x>m && s.x<canvas.width-m && s.y>m && s.y<canvas.height-m) return;
+  const cx = clamp(s.x, m, canvas.width-m), cy = clamp(s.y, m, canvas.height-m);
+  const ang = Math.atan2(s.y-cy, s.x-cx);
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.fillStyle = "rgba(12,14,24,.85)";
+  ctx.strokeStyle = target.color; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0,0,21,0,7); ctx.fill(); ctx.stroke();
+  ctx.rotate(ang);
+  ctx.fillStyle = target.color;
+  ctx.beginPath(); ctx.moveTo(11,0); ctx.lineTo(-4,-6.5); ctx.lineTo(-1,0); ctx.lineTo(-4,6.5);
+  ctx.closePath(); ctx.fill();
+  ctx.rotate(-ang);
+  ctx.font = "700 9.5px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(target.label, 0, 33);
+  ctx.restore();
+}
+
+/* ---------------- rendering: survey map ---------------- */
+const mapCanvas = $("minimap"), mctx = mapCanvas.getContext("2d");
+function drawMinimap(){
+  const W = mapCanvas.width, H = mapCanvas.height;
+  mctx.fillStyle = "#0a0c14"; mctx.fillRect(0,0,W,H);
+  if(!G.tiles) return;
+  const cell = Math.min(W/G.tw, H/G.th);
+  const ox = (W-cell*G.tw)/2, oy = (H-cell*G.th)/2;
+  const th = level().theme;
+  for(let ty=0;ty<G.th;ty++) for(let tx=0;tx<G.tw;tx++){
+    if(!G.explored[ty*G.tw+tx] && G.mode!=="title") continue;
+    const seen = G.seenNow[ty*G.tw+tx];
+    mctx.globalAlpha = G.mode==="title" ? 0.55 : (seen ? 1 : 0.62);
+    mctx.fillStyle = tileAt(tx,ty)===1 ? th.wallTop : th.floorA;
+    mctx.fillRect(ox+tx*cell, oy+ty*cell, Math.ceil(cell), Math.ceil(cell));
+  }
+  mctx.globalAlpha = 1;
+  const dot = (x,y,r,color)=>{
+    mctx.fillStyle = color;
+    mctx.beginPath(); mctx.arc(ox+x*cell, oy+y*cell, r, 0, 7); mctx.fill();
+  };
+  for(const c of G.coins) if(!c.taken && G.explored[Math.floor(c.y)*G.tw+Math.floor(c.x)])
+    dot(c.x, c.y, 2.6, "#ffd76a");
+  for(const r of G.relics) if(!r.taken && G.explored[Math.floor(r.y)*G.tw+Math.floor(r.x)])
+    dot(r.x, r.y, 4, "#7ee2a8");
+  /* exit is always marked — it is the point of the descent */
+  const ex = ox+(G.exit.tx+0.5)*cell, ey = oy+(G.exit.ty+0.5)*cell;
+  mctx.strokeStyle = "#5fd4c4"; mctx.lineWidth = 2.4;
+  mctx.beginPath(); mctx.arc(ex,ey,7+Math.sin(animT*3.2)*1.6,0,7); mctx.stroke();
+  dot(G.exit.tx+0.5, G.exit.ty+0.5, 3.6, "#5fd4c4");
+  if(!G.key.taken && (G.explored[G.key.ty*G.tw+G.key.tx] || G.mode==="title"))
+    dot(G.key.x, G.key.y, 4.6, "#ffdf8a");
+  for(const w of G.wraiths)
+    if(G.seenNow[Math.floor(w.y)*G.tw+Math.floor(w.x)]) dot(w.x, w.y, 4.2, "#c792ff");
+  /* player with a soft lantern halo */
+  const px = ox+G.player.x*cell, py = oy+G.player.y*cell;
+  const halo = mctx.createRadialGradient(px,py,2,px,py,cell*diff().lantern*0.8);
+  halo.addColorStop(0,"rgba(242,193,78,.30)"); halo.addColorStop(1,"rgba(242,193,78,0)");
+  mctx.fillStyle = halo;
+  mctx.beginPath(); mctx.arc(px,py,cell*diff().lantern*0.8,0,7); mctx.fill();
+  dot(G.player.x, G.player.y, 5, "#f2c14e");
+  mctx.strokeStyle = "#fff3c4"; mctx.lineWidth = 1.8;
+  mctx.beginPath(); mctx.arc(px,py,5,0,7); mctx.stroke();
+  /* explored percentage, bottom-left */
+  let known = 0;
+  for(let i=0;i<G.explored.length;i++) known += G.explored[i];
+  mctx.fillStyle = "#8d8268"; mctx.font = "600 17px 'Segoe UI', sans-serif";
+  mctx.textAlign = "left";
+  mctx.fillText("surveyed "+Math.round(100*known/G.explored.length)+"%", 12, H-12);
+}
+
+/* ---------------- HUD ---------------- */
+function refreshClock(){
+  $("vTime").textContent = fmtTime(G.time);
+  const over = G.time > level().par;
+  $("vTime").style.color = over ? "#ff9d8a" : "";
+  /* compass arrow toward the current objective */
+  const target = !G.key.taken ? G.key : {x:G.exit.tx+0.5, y:G.exit.ty+0.5};
+  const ang = Math.atan2(target.y-G.player.y, target.x-G.player.x);
+  $("compass").style.transform = "rotate("+ang+"rad)";
+}
+function refreshHud(){
+  const L = level();
+  const best = G.best[G.levelIdx+":"+G.diffIdx];
+  $("vPar").innerHTML = fmtTime(L.par)+" <small>par</small> · "+(best?fmtTime(best):"—")+" <small>best</small>";
+  $("vScore").textContent = G.score.toLocaleString("en-US");
+  let hearts = "";
+  for(let i=0;i<diff().hearts;i++)
+    hearts += i<G.hearts ? "♥" : '<span class="off">♥</span>';
+  $("hearts").innerHTML = hearts;
+  $("vLoot").textContent = G.coinsGot+"/"+G.coins.length+" · "+G.relicsGot+"/"+G.relics.length;
+  $("keyline").innerHTML = G.key.taken
+    ? '<span class="have">in hand — gate open</span>'
+    : '<span class="need">not found yet</span>';
+  $("objective").innerHTML = G.key.taken
+    ? 'Reach the <b>exit gate</b> <span class="arrow" id="compass">➤</span>'
+    : 'Find the <b>brass key</b> <span class="arrow" id="compass">➤</span>';
+  refreshClock();
+}
+function refreshLevelButtons(){
+  const wrap = $("levelBtns");
+  wrap.innerHTML = "";
+  LEVELS.forEach((L,i)=>{
+    const b = document.createElement("button");
+    const best = G.best[i+":"+G.diffIdx];
+    const locked = i+1 > G.unlocked;
+    b.innerHTML = L.numeral+" · "+L.name+(locked?" 🔒":"")+
+      '<span class="bt">'+(best?("best "+fmtTime(best)):("par "+fmtTime(L.par)))+"</span>";
+    if(i===G.levelIdx) b.classList.add("sel");
+    b.disabled = locked;
+    b.title = locked ? "Clear the previous vault to unlock" : "Start at "+L.name;
+    b.onclick = ()=>{ AudioBox.ensure(); G.levelIdx=i; buildLevel(i, G.seedSalt); };
+    wrap.appendChild(b);
+  });
+}
+
+/* ---------------- flow ---------------- */
+function hideOverlays(){
+  for(const id of ["ovTitle","ovDone","ovPause"]) $(id).classList.add("hidden");
+}
+function showTitle(){
+  G.mode = "title"; hideOverlays();
+  $("ovTitle").classList.remove("hidden");
+  buildLevel(G.levelIdx, G.seedSalt);
+}
+function startRun(){
+  AudioBox.ensure();
+  G.mode = "playing";
+  buildLevel(G.levelIdx, G.seedSalt);
+  hideOverlays();
+  toast(level().numeral+" · <b>"+level().name+"</b> — find the brass key");
+}
+function togglePause(){
+  if(G.mode==="playing"){
+    G.mode = "paused"; $("ovPause").classList.remove("hidden");
+  } else if(G.mode==="paused"){
+    G.mode = "playing"; $("ovPause").classList.add("hidden");
+  }
+}
+function showDone(){
+  const L = level(), f = G.finished;
+  const last = G.levelIdx === LEVELS.length-1;
+  $("doneKicker").textContent = last ? "The Sunken Vault is yours" : "Vault cleared";
+  $("doneTitle").textContent = L.numeral+" · "+L.name;
+  $("doneStars").innerHTML = "★★★".split("").map((s,i)=>
+    i<f.stars ? s : '<span class="off">★</span>').join("");
+  $("doneTally").innerHTML =
+    "<div><span class='k'>Time (par "+fmtTime(L.par)+")</span><span>"+fmtTime(f.time)+
+      (f.isBest?" · new best!":"")+"</span></div>"+
+    "<div><span class='k'>Coins "+G.coinsGot+"/"+G.coins.length+
+      " · Relics "+G.relicsGot+"/"+G.relics.length+"</span><span>surveyed loot</span></div>"+
+    "<div><span class='k'>Time bonus</span><span>+"+f.timeBonus.toLocaleString("en-US")+"</span></div>"+
+    "<div><span class='k'>Hearts kept × "+G.hearts+"</span><span>+"+f.heartBonus+"</span></div>"+
+    "<div><span class='k'>Score</span><span>"+G.score.toLocaleString("en-US")+"</span></div>";
+  $("btnNext").textContent = last ? "Back to title — Enter" : "Next vault — Enter";
+  $("doneFoot").textContent = last
+    ? "Every vault cleared. Press N in a vault for a fresh maze, or raise the difficulty."
+    : "Vault "+LEVELS[G.levelIdx+1].numeral+" · "+LEVELS[G.levelIdx+1].name+" is unlocked.";
+  hideOverlays();
+  $("ovDone").classList.remove("hidden");
+  refreshLevelButtons();
+}
+function nextLevel(){
+  if(G.levelIdx >= LEVELS.length-1){ showTitle(); return; }
+  G.levelIdx++; G.seedSalt = 0;
+  startRun();
+}
+$("btnStart").onclick = startRun;
+$("btnNext").onclick = nextLevel;
+$("btnReplay").onclick = ()=>{ startRun(); };
+$("btnResume").onclick = togglePause;
+$("btnPause").onclick = ()=>{ AudioBox.ensure(); togglePause(); };
+$("btnRestart").onclick = ()=>{ if(G.mode!=="title"){ buildLevel(G.levelIdx,G.seedSalt);
+  G.mode="playing"; hideOverlays(); } };
+$("btnNew").onclick = ()=>{ if(G.mode!=="title"){ G.seedSalt++;
+  buildLevel(G.levelIdx,G.seedSalt); G.mode="playing"; hideOverlays();
+  toast("A <b>new maze</b> floods in…"); } };
+$("btnTitle").onclick = showTitle;
+document.querySelectorAll("[data-diff]").forEach(b=>{
+  b.onclick = ()=>{
+    AudioBox.ensure();
+    G.diffIdx = parseInt(b.dataset.diff,10);
+    document.querySelectorAll("[data-diff]").forEach(x=>x.classList.toggle("sel", x===b));
+    buildLevel(G.levelIdx, G.seedSalt);
+    toast("Difficulty <b>"+diff().name+"</b> — "+diff().blurb);
+  };
+});
+
+/* ---------------- maker's screenshot staging ----------------
+   ?shot=1..4 poses deterministic states for the entry screenshots:
+   title, mid-maze with the map filling, the key moment, cleared.
+   Normal play never passes this parameter.                        */
+function stageShot(n){
+  G.unlocked = LEVELS.length;
+  if(n===1){ G.levelIdx=0; G.diffIdx=1; showTitle(); return; }
+  if(n===2){
+    G.levelIdx=1; G.diffIdx=1; G.mode="playing"; buildLevel(1,0); hideOverlays();
+    walkSolutionFraction(0.42, false);
+    G.time = 41.6; G.score = 450; G.coinsGot = Math.min(3,G.coins.length);
+    G.coins.slice(0,G.coinsGot).forEach(c=>c.taken=true);
+    snapCamera(); updateExplored(); refreshHud();
+    toast("Ember Deep — the map <b>fills in</b> behind your lantern");
+    return;
+  }
+  if(n===3){
+    G.levelIdx=2; G.diffIdx=1; G.mode="playing"; buildLevel(2,0); hideOverlays();
+    const route = bfsPath(G.tw, G.th, (x,y)=>tileAt(x,y)===0, 1, 1, G.key.tx, G.key.ty);
+    for(const [tx,ty] of route){ G.player.x = tx+0.5; G.player.y = ty+0.5; updateExplored(); }
+    G.time = 63.2; G.score = 900; G.coinsGot = Math.min(5,G.coins.length);
+    G.coins.slice(0,G.coinsGot).forEach(c=>c.taken=true);
+    snapCamera(); updateExplored();
+    updatePickups();               // collects the key, opens the gate, toasts
+    burst(G.key.x, G.key.y, "#ffdf8a", 26, 2);
+    refreshHud();
+    return;
+  }
+  if(n===4){
+    G.levelIdx=3; G.diffIdx=1; G.mode="playing"; buildLevel(3,0); hideOverlays();
+    walkSolutionFraction(1, true);
+    G.key.taken = true; G.door.unlocked = true; G.door.open = 1;
+    G.time = 88.4; G.score = 2350; G.coinsGot = Math.min(11,G.coins.length);
+    G.relicsGot = Math.min(2,G.relics.length);
+    G.coins.slice(0,G.coinsGot).forEach(c=>c.taken=true);
+    G.relics.slice(0,G.relicsGot).forEach(r=>r.taken=true);
+    snapCamera(); updateExplored();
+    finishLevel();
+    return;
+  }
+}
+function walkSolutionFraction(frac, toExit){
+  const path = bfsPath(G.tw, G.th, (x,y)=>tileAt(x,y)===0, 1, 1, G.exit.tx, G.exit.ty);
+  const upto = Math.max(1, Math.floor(path.length*frac));
+  for(let i=0;i<upto;i++){
+    G.player.x = path[i][0]+0.5; G.player.y = path[i][1]+0.5;
+    updateExplored();
+  }
+  if(toExit){ G.player.x = G.exit.tx+0.5; G.player.y = G.exit.ty+0.5; updateExplored(); }
+  const nxt = path[Math.min(upto, path.length-1)];
+  G.player.face = Math.atan2(nxt[1]+0.5-G.player.y, nxt[0]+0.5-G.player.x);
+}
+function snapCamera(){
+  const vw = canvas.width/TILE, vh = canvas.height/TILE;
+  G.cam.x = clamp(G.player.x, Math.min(vw/2,G.tw/2), Math.max(G.tw-vw/2,G.tw/2));
+  G.cam.y = clamp(G.player.y, Math.min(vh/2,G.th/2), Math.max(G.th-vh/2,G.th/2));
+}
+
+/* ---------------- main loop ---------------- */
+let lastTs = performance.now();
+function frame(ts){
+  const dt = clamp((ts-lastTs)/1000, 0, 0.05);
+  lastTs = ts; animT += dt;
+  update(dt);
+  drawVault();
+  drawMinimap();
+  requestAnimationFrame(frame);
+}
+buildLevel(0, 0);
+const shotParam = new URLSearchParams(location.search).get("shot");
+if(shotParam) stageShot(parseInt(shotParam,10));
+requestAnimationFrame(frame);
+
+/* small handle for scripted play-tests (read-only state + starters) */
+window.LanternVault = {
+  state: ()=>({mode:G.mode, level:G.levelIdx, time:G.time, score:G.score,
+    hearts:G.hearts, hasKey:G.key.taken, coins:G.coinsGot+"/"+G.coins.length,
+    relics:G.relicsGot+"/"+G.relics.length,
+    player:{x:+G.player.x.toFixed(2), y:+G.player.y.toFixed(2)},
+    exit:{tx:G.exit.tx, ty:G.exit.ty}, key:{tx:G.key.tx, ty:G.key.ty},
+    door:{tx:G.door.tx, ty:G.door.ty, open:+G.door.open.toFixed(2)},
+    exploredPct: Math.round(100*G.explored.reduce((a,b)=>a+b,0)/G.explored.length)}),
+  start: startRun,
+  solvePath: ()=>{
+    const p = bfsPath(G.tw,G.th,passableForPath,
+      Math.floor(G.player.x),Math.floor(G.player.y),
+      G.key.taken?G.exit.tx:G.key.tx, G.key.taken?G.exit.ty:G.key.ty);
+    return p ? p.map(([x,y])=>({x:x+0.5,y:y+0.5})) : null;
+  },
+  clickPathTo: (tx,ty)=>{
+    const p = bfsPath(G.tw,G.th,passableForPath,
+      Math.floor(G.player.x),Math.floor(G.player.y),tx,ty);
+    if(p && p.length>1) G.path = p.slice(1).map(([x,y])=>({x:x+0.5,y:y+0.5}));
+    return !!(p && p.length>1);
+  },
+};
+</script>
+</body>
+</html>
